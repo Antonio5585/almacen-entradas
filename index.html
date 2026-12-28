@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>Almacén entradas</title>
-<meta name="claude:search" content="App de inventario de almacén para el móvil. Se hace una foto a la etiqueta de una gaveta o caja, lee el QR, las referencias y la descripción, pide las unidades reales, la ubicación y la fecha de introducción, y exporta la lista a Excel para enviarla por correo o WhatsApp. Fondo claro, cabecera negra y botón amarillo de escanear. También: lector de etiquetas, control de stock, inventariado.">
+<meta name="claude:search" content="App de inventario de almacén para el móvil. Se hace una foto a la etiqueta de una gaveta o caja, lee el QR, las referencias y la descripción, pide las unidades reales, la ubicación y la fecha de introducción, busca el artículo en un listado de Excel cargado por la persona y exporta ese listado con las cantidades actualizadas para enviarlo por correo o WhatsApp. Fondo claro, cabecera negra y botón amarillo de escanear. También: lector de etiquetas, control de stock, inventariado.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icono-192.png"><link rel="icon" href="icono-192.png"><meta name="theme-color" content="#141413"><meta name="apple-mobile-web-app-title" content="Almacén">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Sometype+Mono:wght@500;600&display=swap">
@@ -34,6 +34,10 @@ footer{background:var(--bg);border-top:1px solid var(--line);padding:12px max(16
 .pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .scan{background:var(--y);color:#141413;min-height:60px;font-size:19px}
 footer button{min-height:60px}
+#lst{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:0 0 12px;border-bottom:1px solid var(--line);margin-bottom:12px;font-size:15px}
+#lst b{display:block;font-weight:600;font-size:16px}#lst.no .pick{background:var(--ink);color:var(--bg)}
+#hits{display:grid}#hits button{border-radius:0;background:none;border-bottom:1px solid var(--line);text-align:left;padding:9px 2px;font-weight:400;font-size:15px;line-height:1.3}#hits b{display:block;font:600 15px/1.3 var(--mono);overflow-wrap:anywhere}
+.ok{background:var(--plane);border-radius:6px;padding:10px 12px;margin:0;font-size:16px}
 #empty{padding:20px 0;max-width:440px;margin:auto}
 #empty p{margin:18px 0 0;font-size:17px}
 .tag{background:#fdfdfb;color:#1c1c1a;border-radius:14px;padding:18px;display:grid;grid-template-columns:84px 1fr;gap:16px;align-items:end;box-shadow:0 0 0 1px #d8d8d4}
@@ -68,11 +72,12 @@ label{font-size:14px;font-weight:500;display:grid;gap:4px}
 </style></head><body>
 <header><h1>Almacén entradas<small id="stat">Cargando la lista…</small></h1><button id="exp" disabled>Enviar Excel</button></header>
 <main>
+<div id="lst" class="no"><div><b id="lt">Sin listado de artículos</b><span id="ls">Cárgalo para buscar cada artículo y actualizar su cantidad.</span></div><label class="pick"><span id="lb">Cargar listado</span><input id="lf" type="file"></label></div>
 <input id="q" type="search" placeholder="Buscar referencia, descripción o ubicación" aria-label="Buscar" hidden>
 <div id="empty" hidden><div class="wrap"><div class="tag">
 <div class="d"><i>Descripción</i><mark style="background:#b9e08c">Food Conveyor belt 695mm x 150mm</mark></div>
 <svg viewBox="0 0 21 21" fill="#1c1c1a" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h7v7H0zM1 1v5h5V1zM2 2h3v3H2zM14 0h7v7h-7zM15 1v5h5V1zM16 2h3v3h-3zM0 14h7v7H0zM1 15v5h5v-5zM2 16h3v3H2z"/><path d="M9 0h2v1H9zM8 2h1v3H8zM11 2h2v2h-2zM10 5h2v2h-2zM0 8h3v1H0zM4 9h3v2H4zM8 8h2v3H8zM11 9h3v1h-3zM15 8h2v2h-2zM18 9h3v1h-3zM1 11h2v2H1zM9 12h3v2H9zM13 11h2v3h-2zM16 12h4v1h-4zM8 15h2v3H8zM11 15h2v1h-2zM14 15h3v2h-3zM18 14h3v2h-3zM11 18h3v3h-3zM15 18h2v1h-2zM18 17h2v3h-2zM8 19h2v2H8zM15 20h3v1h-3z"/></svg>
-<div><i>Referencia (la del QR)</i><mark style="background:#fff176">121-111695X150</mark><i style="margin-top:10px">Referencia corta</i><mark style="background:#8fdcf0">111695X150</mark></div>
+<div><i>Referencia (la del QR)</i><mark style="background:#fff176">121-111695X150</mark><i style="margin-top:10px">Código</i><mark style="background:#8fdcf0">111695X150</mark></div>
 </div></div><p>Haz una foto a la etiqueta. La app rellena estos tres datos y tú pones las unidades reales que hay y la ubicación.</p></div>
 <div id="list"></div>
 </main>
@@ -81,13 +86,15 @@ label{font-size:14px;font-weight:500;display:grid;gap:4px}
 <dialog id="dlg"><form id="form" novalidate>
 <h3 id="ttl">¿Cuántas hay y dónde?</h3>
 <p class="note" id="note" role="status" hidden></p>
+<div id="find" hidden><label>Buscar en el listado<input id="fq" type="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Código, referencia o descripción"></label><div id="hits"></div></div>
+<p class="ok" id="art" hidden></p>
 <label for="qty">Unidades reales</label>
-<div class="qty"><button type="button" id="menos" aria-label="Una menos">−</button><input id="qty" inputmode="numeric" autocomplete="off" enterkeyhint="next"><button type="button" id="mas" aria-label="Una más">+</button></div>
+<div class="qty"><button type="button" id="menos" aria-label="Una menos">−</button><input id="qty" inputmode="decimal" autocomplete="off" enterkeyhint="next"><button type="button" id="mas" aria-label="Una más">+</button></div>
 <label for="ubic">Ubicación</label>
 <div class="loc"><input id="ubic" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Pasillo, estantería, gaveta"><div id="last"></div></div>
 <label>Referencia<input id="ref" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>
 <label>Descripción<textarea id="desc" rows="2" autocomplete="off"></textarea></label>
-<div class="two"><label>Referencia corta<input id="ref2" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>
+<div class="two"><label>Código<input id="ref2" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>
 <label>Fecha introducción<input id="fecha" type="date"></label></div>
 <div class="acts"><button type="button" id="cancel">Cancelar</button><button class="main" id="save">Guardar</button></div>
 <button type="button" id="del" hidden>Borrar esta entrada</button>
@@ -96,7 +103,8 @@ label{font-size:14px;font-weight:500;display:grid;gap:4px}
 
 <dialog id="xdlg"><form id="xform" novalidate>
 <h3>Enviar Excel</h3>
-<div class="seg"><label><input type="radio" name="r" id="r-todo" value="todo" checked>Todo</label><label><input type="radio" name="r" id="r-hoy" value="hoy">Hoy</label><label><input type="radio" name="r" id="r-fechas" value="fechas">Fechas</label></div>
+<div class="seg" id="que" style="grid-template-columns:1fr 1fr"><label><input type="radio" name="w" id="w-listado" value="listado" checked>Listado actualizado</label><label><input type="radio" name="w" id="w-entradas" value="entradas">Solo entradas</label></div>
+<div class="seg" id="cuando"><label><input type="radio" name="r" id="r-todo" value="todo" checked>Todo</label><label><input type="radio" name="r" id="r-hoy" value="hoy">Hoy</label><label><input type="radio" name="r" id="r-fechas" value="fechas">Fechas</label></div>
 <div class="two" id="rango" hidden><label>Desde<input id="desde" type="date"></label><label>Hasta<input id="hasta" type="date"></label></div>
 <p class="note" id="xnote" role="status"></p>
 <div class="acts"><button type="button" id="xcancel">Cerrar</button><button class="main" id="xgo">Crear y enviar</button></div>
@@ -111,6 +119,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const es=f=>/^\d{4}-\d\d-\d\d$/.test(f)?f.split('-').reverse().join('/'):'Sin fecha';
 const key=s=>String(s||'').replace(/\s+/g,'').toUpperCase();
+const num=v=>Number(String(v??'').trim().replace(',','.'));const fmt=v=>Number(v||0).toLocaleString('es-ES',{maximumFractionDigits:3});
+const dia=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
 
@@ -135,16 +145,61 @@ async function flush(){
   flushing=false;render()}
 addEventListener('online',()=>flush());
 
+// ---- Listado de artículos: se queda en este móvil, nunca se sube a la web ----
+let list=null,byCode=new Map,byRef=new Map;
+const idb=f=>new Promise((ok,no)=>{const o=indexedDB.open('almacen',1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onerror=()=>no(o.error);
+  o.onsuccess=()=>{const t=o.result.transaction('kv','readwrite'),r=f(t.objectStore('kv'));t.oncomplete=()=>{ok(r.result);o.result.close()};t.onerror=t.onabort=()=>no(t.error)}});
+function useList(l){
+  list=l;byCode=new Map;byRef=new Map;
+  if(l)l.rows.forEach((r,i)=>{const c=key(r[l.c.cod]);if(!c)return;if(!byCode.has(c))byCode.set(c,i);
+    const f=l.c.ref>=0&&key(r[l.c.ref]);if(f)byRef.set(f,byRef.has(f)?-1:i)});
+  $('lst').classList.toggle('no',!l);
+  if(l){$('lt').textContent=byCode.size.toLocaleString('es-ES')+' artículos en el listado';$('ls').textContent='Cargado el '+es(dia(l.at));$('lb').textContent='Cambiar'}
+  render()}
+// Código exacto, después sin el prefijo de la etiqueta (121-...), después la referencia si solo la tiene un artículo
+function lookup(t){
+  const k=key(t);if(!list||!k)return-1;
+  for(const x of[k,k.replace(/^\d{1,4}-/,'')])if(byCode.has(x))return byCode.get(x);
+  return byRef.get(k)??-1}
+const artOf=r=>{const i=lookup(r.codigo);return i>=0?i:Math.max(lookup(r.referencia),r.codigo?-1:lookup(r.referencia2))};
+const A=(i,c)=>{const v=list.rows[i][list.c[c]];return v==null?'':String(v).trim()};
+function readList(data,name){
+  const wb=XLSX.read(data,{type:'array',cellStyles:true});
+  for(const sh of wb.SheetNames){
+    const ws=wb.Sheets[sh];if(!ws['!ref'])continue;
+    const a=XLSX.utils.sheet_to_json(ws,{header:1,defval:null});
+    const n=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+    const h=a.slice(0,30).findIndex(r=>r.some(v=>/^cod/.test(n(v)))&&r.some(v=>/^desc/.test(n(v))));if(h<0)continue;
+    const at=re=>a[h].findIndex(v=>re.test(n(v)));
+    const c={cod:at(/^cod/),desc:at(/^desc/),ref:at(/^ref/),stock:at(/^(stock|existencia|cantidad|unidades)/)};if(c.stock<0)continue;
+    const own=a[h].indexOf('Stock anterior'),w=own>c.stock?own:a[h].length,rows=a.slice(h+1).filter(r=>r[c.cod]!=null&&String(r[c.cod]).trim());if(!rows.length)continue;
+    return{name:name.replace(/\.[^.]*$/,''),sheet:sh,head:a[h].slice(0,w).map(v=>String(v??'')),rows:rows.map(r=>r.slice(0,w)),c,cols:Array.from({length:w},(_,i)=>Math.round(ws['!cols']?.[i]?.wch||14)),at:Date.now()}}
+  return null}
+$('lf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  $('lt').textContent='Leyendo '+f.name+'…';await libs;await new Promise(r=>setTimeout(r,50));
+  let l=null;try{l=readList(new Uint8Array(await f.arrayBuffer()),f.name)}catch(x){console.error(x)}
+  if(!l){useList(list);if(!list)$('lt').textContent='Sin listado de artículos';$('ls').textContent='No he podido usar ese archivo. Tiene que ser un Excel con las columnas Código, Descripción y Stock.';return}
+  useList(l);toast('Listado cargado: '+byCode.size.toLocaleString('es-ES')+' artículos');
+  try{await idb(s=>s.put(l,'listado'))}catch{$('ls').textContent='No se ha podido guardar en el móvil: habrá que cargarlo otra vez al volver a abrir la app.'}};
+// Cantidad real por artículo: la última de cada ubicación, y se suman las ubicaciones. Solo cuenta lo anotado desde el día en que se cargó el listado.
+function counts(){
+  const m=new Map;if(!list)return m;const from=dia(list.at);
+  for(const r of rows().sort((a,b)=>(a.creado||0)-(b.creado||0))){
+    if(dia(r.creado||0)<from)continue;const i=artOf(r);if(i<0)continue;
+    if(!m.has(i))m.set(i,new Map);m.get(i).set(key(r.ubicacion),r)}
+  return m}
+const total=locs=>Math.round([...locs.values()].reduce((s,r)=>s+(+r.cantidad||0),0)*1000)/1000;
+
 function render(){
   const all=rows(),n=Object.keys(pend).length,q=key($('q').value);
   const units=all.reduce((s,r)=>s+(+r.cantidad||0),0);
-  $('stat').textContent=!ready&&!all.length?'Cargando la lista…':all.length+(all.length===1?' entrada, ':' entradas, ')+units.toLocaleString('es-ES')+(units===1?' unidad':' unidades')+(dbMsg?'. '+dbMsg:n?'. '+n+' sin sincronizar':'');
+  $('stat').textContent=!ready&&!all.length?'Cargando la lista…':all.length+(all.length===1?' entrada, ':' entradas, ')+fmt(units)+(units===1?' unidad':' unidades')+(dbMsg?'. '+dbMsg:n?'. '+n+' sin sincronizar':'');
   $('exp').disabled=!all.length;$('q').hidden=all.length<6&&!q;$('empty').hidden=!ready||!!all.length;
-  const show=q?all.filter(r=>key(r.referencia+r.referencia2+r.descripcion+r.ubicacion).includes(q)):all;
+  const show=q?all.filter(r=>key([r.referencia,r.referencia2,r.descripcion,r.ubicacion].join('')).includes(q)):all;
   let day=null,h='';
   for(const r of show){
     if(r.fecha!==day){day=r.fecha;h+=`<h2><span>${r.fecha===hoy()?'Hoy, ':''}${es(r.fecha)}</span></h2>`}
-    h+=`<button class="row" data-id="${esc(r.id)}"><b>${esc(r.referencia||'Sin referencia')}</b><strong>${esc(r.cantidad)}</strong><span>${esc(r.descripcion||(jobs.has(r.id)?'Leyendo descripción…':'Sin descripción'))}${r.ubicacion?'<br><em>'+esc(r.ubicacion)+'</em>':''}</span></button>`}
+    h+=`<button class="row" data-id="${esc(r.id)}"><b>${esc(r.referencia||'Sin referencia')}</b><strong>${esc(fmt(r.cantidad))}</strong><span>${esc(r.descripcion||(jobs.has(r.id)?'Leyendo descripción…':'Sin descripción'))}${r.ubicacion?'<br><em>'+esc(r.ubicacion)+'</em>':''}${list?'<br>'+(i=>i<0?'No está en el listado':'Stock en el listado: '+esc(fmt(list.rows[i][list.c.stock])))(artOf(r)):''}</span></button>`}
   if(q&&!show.length)h='<p class="note" style="padding:20px 0">No hay ninguna entrada con ese texto.</p>';
   $('list').innerHTML=h}
 
@@ -156,19 +211,35 @@ let cur=null,touched={};const jobs=new Map();
 const note=(m,bad)=>{$('note').hidden=!m;$('note').textContent=m||'';$('note').classList.toggle('bad',!!bad)};
 const known=ref=>ref&&rows().find(r=>key(r.referencia)===key(ref)&&r.descripcion);
 function open(id,v,edit){
-  cur={id,edit};touched={};
-  $('ref').value=v.referencia||'';$('ref2').value=v.referencia2||'';$('desc').value=v.descripcion||'';$('qty').value=v.cantidad??'';$('fecha').value=v.fecha||hoy();$('ubic').value=v.ubicacion||'';
-  const last=[...new Set([...rows()].sort((a,b)=>(b.creado||0)-(a.creado||0)).map(r=>r.ubicacion).filter(Boolean))].slice(0,3);
+  cur={id,edit,art:-1};touched={};$('fq').value='';
+  $('ref').value=v.referencia||'';$('ref2').value=v.referencia2||'';$('desc').value=v.descripcion||'';$('qty').value=String(v.cantidad??'').replace('.',',');$('fecha').value=v.fecha||hoy();$('ubic').value=v.ubicacion||'';
+  const last=[...new Map([...rows()].sort((a,b)=>(a.creado||0)-(b.creado||0)).filter(r=>r.ubicacion).map(r=>[key(r.ubicacion),r])).values()].sort((a,b)=>b.creado-a.creado).slice(0,3).map(r=>r.ubicacion);
   $('last').innerHTML=edit?'':last.map(u=>`<button type="button">${esc(u)}</button>`).join('');
   $('ttl').textContent=edit?'Editar entrada':'¿Cuántas hay y dónde?';$('del').hidden=!edit;$('again').hidden=true;note('');
-  if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0;if(!edit)$('qty').focus()}
+  setArt(edit?artOf(v):-1);
+  if(!$('dlg').open)$('dlg').showModal();$('dlg').scrollTop=0;if(!edit)$(list&&!v.leer?'fq':'qty').focus()}
+// Artículo del listado que corresponde a lo que se está anotando
+function setArt(i){
+  if(!cur)return;cur.art=i;$('art').hidden=i<0;$('find').hidden=!list||i>=0;
+  if(i<0){hits();return}
+  $('art').textContent='En el listado, con stock '+fmt(list.rows[i][list.c.stock])+'. Pon la cantidad real.';
+  if(!cur.edit||!$('desc').value)$('desc').value=A(i,'desc');
+  $('ref2').value=A(i,'cod');if(!$('ref').value)$('ref').value=A(i,'cod')}
+function hits(){
+  const w=$('fq').value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/\s+/).filter(Boolean),o=[];
+  if(list&&w.join('').length>1)for(let i=0;i<list.rows.length&&o.length<6;i++){
+    const t=(A(i,'cod')+' '+A(i,'desc')+' '+(list.c.ref>=0?A(i,'ref'):'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();if(w.every(x=>t.includes(x)))o.push(i)}
+  $('hits').innerHTML=o.map(i=>`<button type="button" data-i="${i}"><b>${esc(A(i,'cod'))}</b>${esc(A(i,'desc'))}</button>`).join('')||(w.join('').length>1?'<p class="note" style="padding-top:8px">No hay ningún artículo con ese texto.</p>':'')}
+$('fq').oninput=hits;
+$('hits').onclick=e=>{const b=e.target.closest('button');if(!b)return;jobs.get(cur?.id)?.abort();$('ref').value=$('ref').value.trim()&&!touched.ref?$('ref').value:'';setArt(+b.dataset.i);note(already($('ref').value));$('again').hidden=true;$('qty').focus()};
 function shut(){cur=null;if($('dlg').open)$('dlg').close()}
 function already(ref){
+  if(cur?.art>=0){const l=counts().get(cur.art);return l?'Ya contado: '+[...l.values()].map(r=>fmt(r.cantidad)+' en '+(r.ubicacion||'sin ubicación')).join(', ')+'. En la misma ubicación, la cantidad nueva sustituye a la anterior. En otra, se suma.':''}
   const m=rows().filter(r=>r.id!==cur?.id&&key(r.referencia)===key(ref)&&r.fecha===hoy());
   return m.length?`Esta referencia ya está anotada hoy con ${m.reduce((s,r)=>s+(+r.cantidad||0),0)} uds. Si guardas, se añade otra línea.`:''}
 for(const i of F)$(i).addEventListener('input',()=>touched[i]=1);
-$('ref').addEventListener('change',()=>{const k=known($('ref').value);if(k&&!cur?.edit){if(!$('desc').value)$('desc').value=k.descripcion;if(!$('ref2').value)$('ref2').value=k.referencia2||''}if(!cur?.edit)note(already($('ref').value))});
-const step=d=>{$('qty').value=Math.max(0,(parseInt($('qty').value,10)||0)+d);touched.qty=1};
+$('ref').addEventListener('change',()=>{const i=lookup($('ref').value);if(list)setArt(i);if(i>=0)return note(already(''));const k=known($('ref').value);if(k&&!cur?.edit){if(!$('desc').value)$('desc').value=k.descripcion;if(!$('ref2').value)$('ref2').value=k.referencia2||''}if(!cur?.edit)note(already($('ref').value))});
+const step=d=>{$('qty').value=String(Math.max(0,Math.round(((num($('qty').value)||0)+d)*1000)/1000)).replace('.',',');touched.qty=1};
 $('menos').onclick=()=>step(-1);$('mas').onclick=()=>step(1);
 $('last').onclick=e=>{if(e.target.matches('button')){$('ubic').value=e.target.textContent;touched.ubic=1}};
 $('qty').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('ubic').focus()}});
@@ -177,13 +248,13 @@ $('cancel').onclick=()=>{jobs.get(cur?.id)?.abort();shut()};
 $('dlg').addEventListener('cancel',()=>{jobs.get(cur?.id)?.abort();cur=null});
 $('form').onsubmit=e=>{e.preventDefault();if(!cur)return;
   const q=$('qty').value.trim(),ref=$('ref').value.trim(),leyendo=jobs.has(cur.id);
-  if(!/^\d+$/.test(q)){note('Pon las unidades reales con un número entero, por ejemplo 12.',1);$('qty').focus();return}
+  if(!/^\d+([.,]\d+)?$/.test(q)){note('Pon las unidades reales con un número, por ejemplo 12.',1);$('qty').focus();return}
   if(!$('ubic').value.trim()){note('Falta la ubicación.',1);$('ubic').focus();return}
   if(!ref&&!$('desc').value.trim()){note(leyendo?'Espera un momento: se está leyendo la etiqueta.':'Falta la referencia o la descripción.',1);return}
   if(!$('fecha').value){note('Falta la fecha de introducción.',1);return}
   const id=cur.id,old=get(id);
-  const v={referencia:ref,referencia2:$('ref2').value.trim(),descripcion:$('desc').value.trim().replace(/\s+/g,' '),cantidad:+q,ubicacion:$('ubic').value.trim(),fecha:$('fecha').value,creado:old?.creado||Date.now()};
-  shut();put(id,v);toast('Guardado: '+(ref||v.descripcion)+', '+q+' uds')};
+  const v={referencia:ref,referencia2:$('ref2').value.trim(),descripcion:$('desc').value.trim().replace(/\s+/g,' '),cantidad:num(q),codigo:cur.art>=0?A(cur.art,'cod'):'',ubicacion:$('ubic').value.trim(),fecha:$('fecha').value,creado:old?.creado||Date.now()};
+  shut();const no=list&&artOf(v)<0;put(id,v);toast('Guardado: '+(ref||v.descripcion)+', '+q+' uds'+(no?'. No está en el listado.':''))};
 $('del').onclick=()=>{const id=cur.id,v=get(id);shut();put(id,null);toast('Entrada borrada',()=>put(id,v))};
 $('list').onclick=e=>{const b=e.target.closest('.row');if(b){const v=get(b.dataset.id);if(v)open(b.dataset.id,v,true)}};
 $('q').oninput=render;
@@ -245,7 +316,7 @@ const WHY={rate_limited:'Has llegado al límite de uso de Claude.',session_expir
 async function photo(f){
   if(!f)return;
   const id=cur?.id||crypto.randomUUID();jobs.get(id)?.abort();
-  if(!cur)open(id,{});
+  if(!cur)open(id,{leer:1});
   $('again').hidden=true;note('Leyendo la etiqueta…');
   const mine=()=>cur?.id===id;let img,code=null;
   try{img=await picture(f)}catch{if(mine()){note('No se ha podido abrir la foto. Prueba otra vez.',1);$('again').hidden=false}return}
@@ -253,6 +324,8 @@ async function photo(f){
   if(!mine())return void URL.revokeObjectURL(img.src);
   const k=code&&known(code.text),warn=(code?already(code.text):'')||(code?.several?'Hay varios códigos en la foto. He usado el más centrado: comprueba la referencia.':'');
   if(code&&!touched.ref)$('ref').value=code.text;
+  const enc=code?lookup(code.text):-1;
+  if(enc>=0){setArt(enc);note([already(code.text),code.several?'Hay varios códigos en la foto. He usado el más centrado: comprueba la referencia.':''].filter(Boolean).join(' '));URL.revokeObjectURL(img.src);return}
   if(k){if(!touched.desc)$('desc').value=k.descripcion;if(!touched.ref2)$('ref2').value=k.referencia2||'';note(warn);URL.revokeObjectURL(img.src);return}
   const fail=m=>{if(mine()){note((code?'Referencia leída del código. ':'No he podido leer la etiqueta. ')+m+(code?' Escribe la descripción a mano.':' Escribe los datos a mano o repite la foto.'),1);$('again').hidden=false}};
   sample??=await uses.sample;
@@ -268,8 +341,11 @@ async function photo(f){
     if(mine()){
       for(const i of['ref','ref2','desc'])if(!touched[i]&&g[i])$(i).value=g[i];
       if(!code){const kk=known(g.ref);if(kk&&!touched.desc)$('desc').value=kk.descripcion}
+      if(list&&cur.art<0){const i=[g.ref,g.ref2].map(lookup).find(i=>i>=0)??-1;
+        if(i>=0){setArt(i);note([already(''),code?'':'Leído del texto, sin QR: comprueba que es el artículo.'].filter(Boolean).join(' '));return}
+        if(!$('fq').value){$('fq').value=g.ref2||g.ref||g.desc;hits()}}
       if(!g.ref&&!g.desc)fail('');
-      else note([code?warn:already(g.ref)||'Leído del texto, sin QR: comprueba la referencia.',g.desc?(solo?'Comprueba la descripción: está leída de la foto.':''):'No he podido leer la descripción.'].filter(Boolean).join(' '),!g.desc);
+      else note([list?'No lo encuentro en el listado: búscalo arriba o guárdalo como nuevo.':'',code?warn:already(g.ref)||'Leído del texto, sin QR: comprueba la referencia.',g.desc?(solo?'Comprueba la descripción: está leída de la foto.':''):'No he podido leer la descripción.'].filter(Boolean).join(' '),!g.desc);
       if(!g.desc)$('again').hidden=false}
     else{const v=get(id);if(v)put(id,{...v,descripcion:v.descripcion||g.desc,referencia2:v.referencia2||g.ref2,referencia:v.referencia||g.ref})}
   }catch(e){if(e?.code!=='cancelled')fail(WHY[e?.code]||'');if(!mine()&&get(id)&&!get(id).descripcion&&e?.code!=='cancelled')toast('No se ha podido leer una descripción. Toca la entrada para escribirla.')}
@@ -279,11 +355,16 @@ for(const i of['cam','cam2'])$(i).onchange=e=>{const f=e.target.files[0];e.targe
 // ---- Excel ----
 const chosen=()=>{const m=document.querySelector('[name=r]:checked').value,a=$('desde').value,b=$('hasta').value;
   return rows().filter(r=>m==='todo'||(m==='hoy'?r.fecha===hoy():(!a||r.fecha>=a)&&(!b||r.fecha<=b))).reverse()};
-function xsum(){$('rango').hidden=!$('r-fechas').checked;const n=chosen().length;$('xgo').disabled=!n;
+let made=null;
+const whole=()=>list&&$('w-listado').checked;
+function xsum(){made=null;$('xgo').textContent='Crear y enviar';$('que').hidden=!list;$('cuando').hidden=whole();$('rango').hidden=whole()||!$('r-fechas').checked;$('xnote').classList.remove('bad');
+  if(whole()){const n=counts().size,f=rows().filter(r=>artOf(r)<0&&dia(r.creado||0)>=dia(list.at)).length;$('xgo').disabled=!n&&!f;
+    $('xnote').textContent=`${n} ${n===1?'artículo contado':'artículos contados'} desde que cargaste el listado (${es(dia(list.at))}). El resto conserva su stock.${f?' '+f+(f===1?' entrada no está':' entradas no están')+' en el listado y '+(f===1?'va':'van')+' en una hoja aparte.':''} El archivo lleva todas las columnas del listado, también los precios.`;return}
+  const n=chosen().length;$('xgo').disabled=!n;
   $('xnote').textContent=n?`${n} ${n===1?'entrada':'entradas'}. Al crear el archivo, elige WhatsApp o Mail en el menú de compartir.`:'No hay entradas en esas fechas.';$('xnote').classList.remove('bad')}
 $('exp').onclick=()=>{xsum();$('xdlg').showModal()};$('xcancel').onclick=()=>$('xdlg').close();$('xform').oninput=xsum;
-function book(list){
-  const head=['Referencia','Referencia corta','Descripción','Cantidad','Ubicación','Fecha introducción'],ws={},A=XLSX.utils.encode_cell,edge={style:'thin',color:{rgb:'D8D8D4'}},border={top:edge,bottom:edge,left:edge,right:edge};
+function sheetOf(list){
+  const head=['Referencia','Código','Descripción','Cantidad','Ubicación','Fecha introducción'],ws={},A=XLSX.utils.encode_cell,edge={style:'thin',color:{rgb:'D8D8D4'}},border={top:edge,bottom:edge,left:edge,right:edge};
   head.forEach((t,c)=>ws[A({r:0,c})]={t:'s',v:t,s:{font:{bold:true},fill:{fgColor:{rgb:['FFF176','8FDCF0','B9E08C','FFE600','ECECE8','ECECE8'][c]}},border,alignment:{vertical:'center'}}});
   list.forEach((r,i)=>{const y=i+1,p=r.fecha.split('-');
     [r.referencia,r.referencia2,r.descripcion].forEach((v,c)=>ws[A({r:y,c})]={t:'s',v:String(v||''),z:'@',s:{border}});
@@ -291,19 +372,39 @@ function book(list){
     ws[A({r:y,c:4})]={t:'s',v:String(r.ubicacion||''),z:'@',s:{border}};
     ws[A({r:y,c:5})]={t:'n',v:Date.UTC(p[0],p[1]-1,p[2])/864e5+25569,z:'dd/mm/yyyy',s:{border,numFmt:'dd/mm/yyyy',alignment:{horizontal:'center'}}}});
   ws['!ref']='A1:F'+(list.length+1);ws['!cols']=[{wch:22},{wch:18},{wch:46},{wch:11},{wch:22},{wch:20}];ws['!rows']=[{hpt:22}];ws['!autofilter']={ref:ws['!ref']};
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Inventario');
-  return new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+  return ws}
+function listSheet(){
+  const ws={},E=XLSX.utils.encode_cell,w=list.head.length,m=counts(),extra=['Stock anterior','Ubicación','Fecha recuento'],mark={fill:{fgColor:{rgb:'FFF176'}}};
+  [...list.head,...extra].forEach((t,c)=>ws[E({r:0,c})]={t:'s',v:t,s:{font:{bold:true},fill:{fgColor:{rgb:c<w?'ECECE8':'FFE600'}}}});
+  list.rows.forEach((r,i)=>{const y=i+1,l=m.get(i);
+    r.forEach((v,c)=>{if(v==null&&!(l&&c===list.c.stock))return;ws[E({r:y,c})]=typeof v==='number'?{t:'n',v}:{t:'s',v:String(v),z:'@'}});
+    if(l){const last=[...l.values()].sort((a,b)=>(b.creado||0)-(a.creado||0))[0],p=last.fecha.split('-');
+      ws[E({r:y,c:list.c.stock})]={t:'n',v:total(l),s:{...mark,font:{bold:true}}};
+      const old=r[list.c.stock];if(old!=null)ws[E({r:y,c:w})]={t:typeof old==='number'?'n':'s',v:old,s:mark};
+      ws[E({r:y,c:w+1})]={t:'s',v:[...l.values()].map(x=>l.size>1?x.ubicacion+' ('+fmt(x.cantidad)+')':x.ubicacion||'').join(', '),s:mark};
+      ws[E({r:y,c:w+2})]={t:'n',v:Date.UTC(p[0],p[1]-1,p[2])/864e5+25569,z:'dd/mm/yyyy',s:{...mark,numFmt:'dd/mm/yyyy'}}}});
+  ws['!ref']='A1:'+E({r:list.rows.length,c:w+2});ws['!cols']=[...list.cols.map(wch=>({wch})),{wch:14},{wch:26},{wch:15}];ws['!autofilter']={ref:ws['!ref']};return ws}
+function book(){
+  const wb=XLSX.utils.book_new(),add=(s,n)=>XLSX.utils.book_append_sheet(wb,s,n);
+  if(whole()){add(listSheet(),list.sheet);const out=rows().filter(r=>artOf(r)<0&&dia(r.creado||0)>=dia(list.at)).reverse();if(out.length)add(sheetOf(out),'No están en el listado')}
+  else add(sheetOf(chosen()),'Inventario');
+  return new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array',compression:true})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
 let downloads=null;
 $('xform').onsubmit=async e=>{e.preventDefault();const say=(m,b)=>{$('xnote').textContent=m;$('xnote').classList.toggle('bad',!!b)};
+  const name=whole()?list.name.replace(/ actualizado \d{4}-\d\d-\d\d.*$/,'')+' actualizado '+hoy()+'.xlsx':'inventario_'+hoy()+'.xlsx';
+  if(!made){$('xgo').disabled=true;say('Creando el Excel…');await new Promise(r=>setTimeout(r,40));
+    try{made=book()}catch(x){console.error(x);$('xgo').disabled=false;return say('No se ha podido crear el archivo. Tus datos siguen guardados.',1)}
+    $('xgo').disabled=false}
   if(solo){
-    const f=new File([book(chosen())],'inventario_'+hoy()+'.xlsx',{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const f=new File([made],name,{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
     if(navigator.canShare?.({files:[f]})){
-      try{await navigator.share({files:[f],title:f.name});return $('xdlg').close()}catch(x){if(x.name==='AbortError')return}}
+      try{await navigator.share({files:[f],title:f.name});return $('xdlg').close()}catch(x){if(x.name==='AbortError')return say('No se ha enviado. Pulsa Enviar para probar otra vez.');
+        if(x.name==='NotAllowedError'){$('xgo').textContent='Enviar';return say('El Excel está listo. Pulsa Enviar.')}}}
     const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(f),download:f.name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
     return say('Excel guardado en las descargas del móvil. Desde ahí puedes enviarlo.')}
   if(!downloads)return say('Aquí no se puede crear el archivo. Abre la app desde Claude con tu cuenta.',1);
   $('xgo').disabled=true;
-  try{await downloads.save({filename:'inventario_'+hoy()+'.xlsx',data:book(chosen())});say('Excel creado. Si no se ha abierto el menú de compartir, el archivo está en las descargas del móvil.')}
+  try{await downloads.save({filename:name,data:made});say('Excel creado. Si no se ha abierto el menú de compartir, el archivo está en las descargas del móvil.')}
   catch(x){say(x?.code==='declined'?'No se ha enviado: has cancelado.':x?.code==='rate_limited'?'Espera unos segundos y prueba otra vez.':'No se ha podido crear el archivo. Tus datos siguen guardados.',x?.code!=='declined');if(!x?.code)console.error(x)}
   $('xgo').disabled=false};
 
@@ -321,8 +422,9 @@ uses.db.then(db=>{if(!db)return local(solo?'':'Guardado solo en este móvil');
     if(!s.metadata.fromCache){clearTimeout(slow);ready=true;if(dbMsg!=='La base de datos está llena')dbMsg='';store('ae.rows',Object.fromEntries(server))}
     render()},()=>{col=null;local('Guardado solo en este móvil')});
   flush()});
+idb(s=>s.get('listado')).then(l=>l&&!list&&useList(l)).catch(()=>{});
 if(solo){navigator.storage?.persist?.();if(navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{})}
-const start=d=>{if(d?.f){open(d.id,{},d.edit);F.forEach((i,n)=>$(i).value=d.f[n]);touched=d.t||{}}render()};
+const start=d=>{if(d?.f){open(d.id,{},d.edit);F.forEach((i,n)=>$(i).value=d.f[n]);if(list)setArt(lookup($('ref').value));touched=d.t||{}}render()};
 const hot=window.claude?.hot;hot?.snapshot?.(()=>cur?{id:cur.id,edit:cur.edit,f:F.map(i=>$(i).value),t:touched}:{});
 hot?.ready?hot.ready(start):start(hot?.data);
 }
