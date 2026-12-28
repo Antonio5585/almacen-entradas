@@ -1,0 +1,9 @@
+# Almacén entradas
+
+App de inventario para el móvil (iPhone y Android). Lee el QR y el texto de la etiqueta, pide las unidades reales, la ubicación y la fecha, y envía la lista en Excel por WhatsApp o correo.
+
+Los datos se guardan solo en cada móvil. Este repositorio no contiene inventarios.
+
+Al cambiar cualquier archivo, sube el número de `V` en `sw.js` para que los móviles reciban la versión nueva.
+
+Librerías incluidas: zxing-wasm (MIT), xlsx-js-style (Apache 2.0), Tesseract.js y sus datos de idioma (Apache 2.0).
