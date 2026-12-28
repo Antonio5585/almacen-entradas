@@ -1,5 +1,7 @@
 # Almacén entradas
 
+Abrir la app: https://antonio5585.github.io/almacen-entradas/
+
 App de inventario para el móvil (iPhone y Android). Lee el QR y el texto de la etiqueta, pide las unidades reales, la ubicación y la fecha, y envía la lista en Excel por WhatsApp o correo.
 
 Los datos se guardan solo en cada móvil. Este repositorio no contiene inventarios.
