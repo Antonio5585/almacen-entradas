@@ -1,0 +1,147 @@
+/** @OnlyCurrentDoc */
+// Almacén entradas: une los móviles del equipo a través de esta hoja de cálculo.
+// La hoja "Recuentos" se rellena sola. Puedes mirarla, filtrarla y ordenarla, pero no la edites:
+// los cambios hechos a mano no llegan a los móviles.
+const COLUMNAS = ['Código', 'Descripción', 'Cantidad', 'Ubicación', 'Revisado', 'Operario', 'Fecha introducción', 'Referencia', 'id', 'seq', 'datos'];
+const TROZO = 40000;
+
+function doGet() {
+  return salida({ ok: true, app: 'almacen-entradas' });
+}
+
+function doPost(e) {
+  try {
+    const p = JSON.parse(e.postData.contents);
+    if (p.a === 'info') return salida(estado());
+    if (p.a === 'sync') return salida(sincronizar(p));
+    if (p.a === 'listado') return salida(leerListado());
+    if (p.a === 'nuevo') return salida(nuevoInventario(p));
+    return salida({ error: 'accion' });
+  } catch (err) {
+    return salida({ error: String(err && err.message || err) });
+  }
+}
+
+function salida(o) {
+  o.hora = Date.now();
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function estado() {
+  const p = PropertiesService.getScriptProperties().getProperties();
+  return { inv: Number(p.inv) || 0, seq: Number(p.seq) || 0, nombre: p.nombre || '' };
+}
+
+// Ejecuta una escritura cada vez, para que dos móviles no se pisen
+function enTurno(f) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return { error: 'ocupado' };
+  try { return f(); } finally { lock.releaseLock(); }
+}
+
+function hoja(nombre) {
+  return SpreadsheetApp.getActive().getSheetByName(nombre);
+}
+
+function sincronizar(p) {
+  const up = Array.isArray(p.up) ? p.up.slice(0, 200) : [];
+  if (up.length) {
+    const r = enTurno(function () {
+      const s = estado();
+      if (s.inv !== p.inv) return s;
+      guardar(up, s.seq);
+      return null;
+    });
+    if (r) return r;
+  }
+  const s = estado();
+  if (s.inv !== p.inv || !s.inv) return s;
+  const desde = Number(p.desde) || 0;
+  s.filas = [];
+  if (s.seq > desde) {
+    const sh = hoja('Recuentos'), n = sh ? sh.getLastRow() - 1 : 0;
+    if (!sh) return { error: 'ocupado' };
+    if (n > 0) sh.getRange(2, 10, n, 2).getValues().forEach(function (f) {
+      if (Number(f[0]) > desde) s.filas.push(JSON.parse(f[1]));
+    });
+  }
+  return s;
+}
+
+function guardar(up, seq) {
+  const sh = hoja('Recuentos'), n = sh.getLastRow() - 1, donde = {}, nuevas = [];
+  if (n > 0) sh.getRange(2, 9, n, 1).getValues().forEach(function (f, i) { donde[f[0]] = i + 2; });
+  up.forEach(function (r) {
+    const d = limpiar(r);
+    if (!d.id) return;
+    seq++;
+    const fila = [
+      texto(d.codigo || d.referencia2), texto(d.descripcion), d.borrado ? '' : d.cantidad, texto(d.ubicacion),
+      d.borrado ? 'Borrado' : texto(d.revisado), texto(d.operario), texto(d.fecha), texto(d.referencia),
+      d.id, seq, JSON.stringify(d)
+    ];
+    if (donde[d.id] > 0) sh.getRange(donde[d.id], 1, 1, fila.length).setValues([fila]);
+    else if (donde[d.id] < 0) nuevas[-donde[d.id] - 1] = fila;
+    else { nuevas.push(fila); donde[d.id] = -nuevas.length; }
+  });
+  if (nuevas.length) sh.getRange(sh.getLastRow() + 1, 1, nuevas.length, COLUMNAS.length).setValues(nuevas);
+  SpreadsheetApp.flush();
+  PropertiesService.getScriptProperties().setProperty('seq', String(seq));
+}
+
+function limpiar(r) {
+  const t = function (v, n) { return String(v == null ? '' : v).slice(0, n); };
+  return {
+    id: /^[\w-]{1,60}$/.test(r.id) ? r.id : '', referencia: t(r.referencia, 200), referencia2: t(r.referencia2, 200),
+    codigo: t(r.codigo, 200), descripcion: t(r.descripcion, 300), cantidad: Number(r.cantidad) || 0,
+    ubicacion: t(r.ubicacion, 100), fecha: t(r.fecha, 10), operario: t(r.operario, 40), revisado: t(r.revisado, 90),
+    creado: Number(r.creado) || 0, visto: Number(r.visto) || 0, borrado: r.borrado ? 1 : 0
+  };
+}
+
+// Evita que un texto que empieza por = se convierta en fórmula
+function texto(v) {
+  return /^[=+\-@']/.test(v) ? "'" + v : v;
+}
+
+function nuevoInventario(p) {
+  if (!Array.isArray(p.filas) || !p.filas.length) return { error: 'listado vacío' };
+  return enTurno(function () {
+    const s = estado();
+    if (s.inv && s.inv !== p.sustituye) return { error: 'existe', inv: s.inv };
+    const libro = SpreadsheetApp.getActive(), viejo = hoja('Recuentos');
+    if (viejo) {
+      if (viejo.getLastRow() > 1) viejo.setName('Recuentos hasta ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH.mm.ss'));
+      else viejo.setName('Recuentos vacía ' + Date.now());
+    }
+    const sh = libro.insertSheet('Recuentos', 0);
+    if (viejo && viejo.getLastRow() <= 1) libro.deleteSheet(viejo);
+    sh.getRange('A:K').setNumberFormat('@');
+    sh.getRange('C:C').setNumberFormat('General');
+    sh.getRange('J:J').setNumberFormat('0');
+    sh.getRange(1, 1, 1, COLUMNAS.length).setValues([COLUMNAS]).setFontWeight('bold').setBackground('#ffe600');
+    sh.setFrozenRows(1);
+    sh.setColumnWidth(2, 320).setColumnWidth(5, 270);
+    sh.hideColumns(9, 3);
+
+    const json = JSON.stringify(p.filas), trozos = [];
+    for (let i = 0; i < json.length; i += TROZO) trozos.push(['#' + json.slice(i, i + TROZO)]);
+    const d = hoja('Listado interno') || libro.insertSheet('Listado interno');
+    d.clear();
+    d.getRange(1, 1, trozos.length, 1).setNumberFormat('@').setValues(trozos);
+    d.hideSheet();
+    SpreadsheetApp.flush();
+    const inv = Date.now();
+    PropertiesService.getScriptProperties().setProperties({ inv: String(inv), seq: '0', nombre: String(p.nombre || '').slice(0, 120) });
+    return estado();
+  });
+}
+
+function leerListado() {
+  return enTurno(function () {
+    const s = estado(), d = hoja('Listado interno');
+    if (!s.inv || !d) return { error: 'sin inventario' };
+    s.listado = JSON.parse(d.getRange(1, 1, d.getLastRow(), 1).getValues().map(function (f) { return String(f[0]).slice(1); }).join(''));
+    return s;
+  });
+}

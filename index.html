@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <title>Almacén entradas</title>
-<meta name="claude:search" content="App de inventario de almacén para el móvil. Se hace una foto a la etiqueta de una gaveta o caja, lee el QR, las referencias y la descripción, pide las unidades reales, la ubicación y la fecha de introducción, busca el artículo en un listado de Excel cargado por la persona y avisa si ya está revisado y exporta ese listado con las cantidades actualizadas y la fecha y hora de revisión para enviarlo por correo o WhatsApp. Fondo claro, cabecera negra y botón amarillo de escanear. También: lector de etiquetas, control de stock, inventariado.">
+<meta name="claude:search" content="App de inventario de almacén para el móvil. Se hace una foto a la etiqueta de una gaveta o caja, lee el QR, las referencias y la descripción, pide las unidades reales, la ubicación y la fecha de introducción, busca el artículo en un listado de Excel cargado por la persona y avisa si ya está revisado y exporta ese listado con las cantidades actualizadas y la fecha y hora de revisión para enviarlo por correo o WhatsApp. Varios operarios pueden compartir el mismo inventario. Fondo claro, cabecera negra y botón amarillo de escanear. También: lector de etiquetas, control de stock, inventariado.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icono-192.png"><link rel="icon" href="icono-192.png"><meta name="theme-color" content="#141413"><meta name="apple-mobile-web-app-title" content="Almacén">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Sometype+Mono:wght@500;600&display=swap">
@@ -36,6 +36,9 @@ footer{background:var(--bg);border-top:1px solid var(--line);padding:12px max(16
 footer button{min-height:60px}
 #lst{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:0 0 12px;border-bottom:1px solid var(--line);margin-bottom:12px;font-size:15px}
 #lst b{display:block;font-weight:600;font-size:16px}#lst.no .pick{background:var(--ink);color:var(--bg)}
+#eq{grid-column:1/-1;text-align:left;font-weight:500;display:flex;justify-content:space-between;gap:10px}#eq b{display:inline;font-size:15px}#eq.bad span{color:var(--red)}
+#tdlg ol{margin:0;padding-left:22px;display:grid;gap:8px;font-size:15px}#tdlg section{display:grid;gap:12px}#tqr{background:#fff;padding:14px;border-radius:6px;justify-self:center;width:min(260px,100%)}#tqr svg{display:block;width:100%;height:auto}
+#tcode{font:13px/1.4 var(--mono);height:90px}
 #hits{display:grid}#hits button{border-radius:0;background:none;border-bottom:1px solid var(--line);text-align:left;padding:9px 2px;font-weight:400;font-size:15px;line-height:1.3}#hits b{display:block;font:600 15px/1.3 var(--mono);overflow-wrap:anywhere}
 #donebox{display:none;gap:14px}#form.done>*{display:none}#form.done>#donebox{display:grid}
 #donebox h3{background:#b9e08c;color:#141413;margin:-18px -16px 0;padding:22px 16px;font-size:28px}
@@ -75,7 +78,8 @@ label{font-size:14px;font-weight:500;display:grid;gap:4px}
 </style></head><body>
 <header><h1>Almacén entradas<small id="stat">Cargando la lista…</small></h1><button id="exp" disabled>Enviar Excel</button></header>
 <main>
-<div id="lst" class="no"><div><b id="lt">Sin listado de artículos</b><span id="ls">Cárgalo para buscar cada artículo y actualizar su cantidad.</span></div><label class="pick"><span id="lb">Cargar listado</span><input id="lf" type="file"></label></div>
+<div id="lst" class="no"><div><b id="lt">Sin listado de artículos</b><span id="ls">Cárgalo para buscar cada artículo y actualizar su cantidad.</span></div><label class="pick"><span id="lb">Cargar listado</span><input id="lf" type="file"></label>
+<button id="eq" hidden><b>Trabajar en equipo</b><span></span></button></div>
 <input id="q" type="search" placeholder="Buscar referencia, descripción o ubicación" aria-label="Buscar" hidden>
 <div id="empty" hidden><div class="wrap"><div class="tag">
 <div class="d"><i>Descripción</i><mark style="background:#b9e08c">Food Conveyor belt 695mm x 150mm</mark></div>
@@ -115,9 +119,25 @@ label{font-size:14px;font-weight:500;display:grid;gap:4px}
 <p class="note" id="xnote" role="status"></p>
 <div class="acts"><button type="button" id="xcancel">Cerrar</button><button class="main" id="xgo">Crear y enviar</button></div>
 </form></dialog>
+<dialog id="tdlg"><form id="tform" novalidate>
+<h3 id="tt">Trabajar en equipo</h3>
+<p class="note" id="tnote" role="status" hidden></p>
+<label id="tnl">Tu nombre<input id="tname" autocomplete="off" maxlength="30" placeholder="Saldrá en cada artículo que revises"></label>
+<section id="tout">
+<div class="seg" style="grid-template-columns:1fr 1fr"><label><input type="radio" name="t" id="t-unir" checked>Unirme a un equipo</label><label><input type="radio" name="t" id="t-crear">Crear un equipo</label></div>
+<section id="tjoin"><label class="pick scan"><span>Escanear el QR del equipo</span><input id="cam4" type="file" accept="image/*" capture="environment"></label>
+<label>O pega el enlace de invitación<input id="tlink" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://"></label></section>
+<section id="tmake" hidden><ol><li>En un ordenador, abre <a href="https://sheets.new" target="_blank" rel="noopener">una hoja de cálculo nueva</a> con tu cuenta de Google y ponle un nombre.</li><li>Ve a Extensiones, Apps Script. Borra lo que haya, pega el código y guarda.</li><li>Pulsa Implementar, Nueva implementación, y elige el tipo Aplicación web. En "Ejecutar como" deja tu cuenta. En "Quién tiene acceso" elige Cualquier usuario, sin cuenta de Google.</li><li>Pulsa Implementar, da permiso y copia la dirección que termina en /exec.</li></ol>
+<button type="button" id="tcopy">Copiar el código</button><textarea id="tcode" readonly hidden aria-label="Código para Apps Script"></textarea>
+<label>Dirección de la aplicación web<input id="turl" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/…/exec"></label></section>
+<div class="acts"><button type="button" id="tcancel">Cerrar</button><button class="main" id="tgo">Unirme</button></div></section>
+<section id="tin" hidden><div id="tqr" role="img" aria-label="Código QR de invitación"></div><p class="note">Tus compañeros abren la app, pulsan Trabajar en equipo y escanean este QR. También puedes mandarles el enlace. Quien lo tenga puede ver y cambiar el inventario.</p>
+<button type="button" class="main" id="tshare">Enviar invitación</button><div class="acts"><button type="button" id="tleave">Salir del equipo</button><button type="button" id="tclose">Cerrar</button></div></section>
+</form></dialog>
+<dialog id="cdlg"><form method="dialog"><h3 id="ct"></h3><p class="note" id="cm"></p><div class="acts"><button value="no">Cancelar</button><button class="main" value="si" id="cy"></button></div></form></dialog>
 <div id="toast" role="status" hidden><span></span><button hidden>Deshacer</button></div>
 
-<script src="zxing.js" defer></script><script src="zxing-wasm.js" defer></script><script src="xlsx.js" defer></script>
+<script src="zxing.js" defer></script><script src="zxing-wasm.js" defer></script><script src="xlsx.js" defer></script><script src="qr.js" defer></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -132,11 +152,15 @@ const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}ca
 
 const solo=!window.claude; // instalada como web en el móvil, fuera de Claude
 // ---- Datos: cada cambio se guarda primero en el móvil y después en la base de datos ----
-let server=new Map(Object.entries(load('ae.rows',{}))), pend=load('ae.pend',{}), col=null, ready=false, dbMsg='', flushing=false, timer=0;
+let team=solo?load('ae.team',null):null; // {url,nombre,inv,seq,jefe,off}
+const LS=()=>team?'ae.t.':'ae.';
+const ahora=()=>Date.now()+(team?.off||0);
+let server=new Map(Object.entries(load(LS()+'rows',{}))), pend=load(LS()+'pend',{}), col=null, ready=false, dbMsg='', flushing=false, timer=0;
 const rows=()=>{const m=new Map(server);for(const[id,v]of Object.entries(pend))v?m.set(id,v):m.delete(id);
   return[...m].map(([id,v])=>({...v,id})).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.creado||0)-(a.creado||0))};
 const get=id=>id in pend?pend[id]:server.get(id);
 function put(id,v){
+  if(team){pend[id]=v?{...v,operario:team.nombre}:null;if(!store('ae.t.pend',pend))toast('No se ha podido guardar en este móvil. Espera a que se envíe antes de cerrar.');render();return sync()}
   if(solo){v?server.set(id,v):server.delete(id);if(!store('ae.rows',Object.fromEntries(server)))toast('No se ha podido guardar en este móvil. Envía el Excel antes de cerrar.');return render()}
   pend[id]=v;const ok=store('ae.pend',pend);if(!ok&&!col)toast('No se ha podido guardar en este móvil. Envía el Excel antes de cerrar.');render();flush()}
 async function flush(){
@@ -149,7 +173,7 @@ async function flush(){
     dbMsg=''}
   catch(e){dbMsg=e?.code==='quota_exceeded'?'La base de datos está llena':'';timer=setTimeout(flush,15000)}
   flushing=false;render()}
-addEventListener('online',()=>flush());
+addEventListener('online',()=>{flush();sync()});
 
 // ---- Listado de artículos: se queda en este móvil, nunca se sube a la web ----
 let list=null,byCode=new Map,byRef=new Map;
@@ -159,7 +183,8 @@ function useList(l){
   list=l;byCode=new Map;byRef=new Map;
   if(l)l.rows.forEach((r,i)=>{const c=key(r[l.c.cod]);if(!c)return;if(!byCode.has(c))byCode.set(c,i);
     const f=l.c.ref>=0&&key(r[l.c.ref]);if(f)byRef.set(f,byRef.has(f)?-1:i)});
-  $('lst').classList.toggle('no',!l);
+  $('lst').classList.toggle('no',!l);document.querySelector('#lst .pick').hidden=!!team&&!team.jefe;
+  if(!l){$('lt').textContent=team?'Descargando el listado del equipo…':'Sin listado de artículos';$('ls').textContent=team?'':'Cárgalo para buscar cada artículo y actualizar su cantidad.';$('lb').textContent='Cargar listado'}
   if(l){$('lt').textContent=byCode.size.toLocaleString('es-ES')+' artículos en el listado';$('lb').textContent='Cambiar'}
   render()}
 // Código exacto, después sin el prefijo de la etiqueta (121-...), después la referencia si solo la tiene un artículo
@@ -171,7 +196,7 @@ const artOf=r=>{const i=lookup(r.codigo);return i>=0?i:Math.max(lookup(r.referen
 const A=(i,c)=>{const v=list.rows[i][list.c[c]];return v==null?'':String(v).trim()};
 const FUERA='No están en el listado';
 const iso=n=>{if(typeof n!=='number')return'';const d=new Date(Math.round((n-25569)*864e5));return d.toISOString().slice(0,10)};
-const sello=t=>{const d=new Date(t);return'OK revisado '+es(dia(t))+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const sello=r=>{const t=visto(r),d=new Date(t);return'OK revisado '+es(dia(t))+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+(r.operario?' '+r.operario:'')};
 const cuando=t=>{const m=/(\d\d)\/(\d\d)\/(\d{4})(?: (\d\d):(\d\d))?/.exec(t||'');return m?+new Date(m[3],m[2]-1,m[1],m[4]||0,m[5]||0):0};
 const visto=r=>r.visto||r.creado||0;
 function readList(data,name){
@@ -194,14 +219,19 @@ function readList(data,name){
 $('lf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   $('lt').textContent='Leyendo '+f.name+'…';await libs;await new Promise(r=>setTimeout(r,50));
   let l=null;try{l=readList(new Uint8Array(await f.arrayBuffer()),f.name)}catch(x){console.error(x)}
-  if(!l){useList(list);if(!list)$('lt').textContent='Sin listado de artículos';$('ls').textContent='No he podido usar ese archivo. Tiene que ser un Excel con las columnas Código, Descripción y Stock.';return}
+  if(!l){useList(list);$('ls').textContent='No he podido usar ese archivo. Tiene que ser un Excel con las columnas Código, Descripción y Stock.';return}
+  if(team){
+    if(!await ask('¿Empezar un inventario nuevo?','Este listado sustituye al actual en todos los móviles del equipo y los recuentos empiezan de cero. Los recuentos de ahora se archivan en la hoja de Google.','Empezar nuevo'))return useList(list);
+    await sync();if(Object.keys(pend).length){useList(list);return toast('Hay recuentos sin enviar. Prueba otra vez cuando haya conexión.')}
+    $('lt').textContent='Enviando el listado al equipo…';
+    try{await newInventory(l,team.inv,[])}catch(x){useList(list);toast(why(x))}return}
   useList(l);toast('Listado cargado: '+byCode.size.toLocaleString('es-ES')+' artículos');
   try{await idb(s=>s.put(l,'listado'))}catch{toast('El listado no se ha podido guardar en el móvil: habrá que cargarlo otra vez al volver a abrir la app.')}};
 // Cantidad real por artículo: la última de cada ubicación, y se suman las ubicaciones. Solo cuenta lo anotado desde el día en que se cargó el listado.
 function counts(){
-  const m=new Map;if(!list)return m;const from=dia(list.at);
+  const m=new Map;if(!list)return m;
   for(const r of rows().sort((a,b)=>(a.creado||0)-(b.creado||0))){
-    if(dia(r.creado||0)<from)continue;const i=artOf(r);if(i<0)continue;
+    if(!vale(r))continue;const i=artOf(r);if(i<0)continue;
     if(!m.has(i))m.set(i,new Map);const l=m.get(i),k=key(r.ubicacion);if(!l.has(k)||visto(r)>=visto(l.get(k)))l.set(k,r)}
   return m}
 // Lo que ya venía revisado en el Excel importado, separado por ubicación
@@ -212,28 +242,31 @@ function before(i){
   for(const x of use)m.set(key(x.ubicacion),{...x,rev:o.rev,fecha:o.fecha});return m}
 // Junta lo importado con lo contado en este móvil. En la misma ubicación vale lo más reciente.
 function review(i,mine){
-  const m=before(i);for(const[k,r]of mine||[])if(!m.has(k)||visto(r)>=cuando(m.get(k).rev))m.set(k,{...r,rev:sello(visto(r))});
+  const m=before(i);for(const[k,r]of mine||[])if(!m.has(k)||visto(r)>=cuando(m.get(k).rev))m.set(k,{...r,rev:sello(r)});
   if(!m.size)return null;
   const last=[...m.values()].reduce((a,b)=>cuando(b.rev)>=cuando(a.rev)?b:a);
   return{locs:m,rev:last.rev,fecha:last.fecha}}
 const outside=()=>{ // entradas que no están en el listado: las de este móvil y las importadas
   if(!list)return[];const m=new Map,k=r=>key(r.referencia||r.descripcion)+'|'+key(r.ubicacion);for(const r of list.extra||[])m.set(k(r),r);
-  for(const r of rows().filter(r=>artOf(r)<0&&dia(r.creado||0)>=dia(list.at)).reverse()){const o=m.get(k(r));if(!o||visto(r)>=cuando(o.rev))m.set(k(r),{...r,rev:sello(visto(r))})}
+  for(const r of rows().filter(r=>artOf(r)<0&&vale(r)).reverse()){const o=m.get(k(r));if(!o||visto(r)>=cuando(o.rev))m.set(k(r),{...r,rev:sello(r)})}
   return[...m.values()]};
 const reviewed=()=>{const s=new Set(counts().keys());(list.own||[]).forEach((o,i)=>o&&s.add(i));return s.size};
+const vale=r=>!!team||dia(r.creado||0)>=dia(list.at);
 const total=locs=>Math.round([...locs.values()].reduce((s,r)=>s+(+r.cantidad||0),0)*1000)/1000;
 
 function render(){
   const all=rows(),n=Object.keys(pend).length,q=key($('q').value);
   const units=all.reduce((s,r)=>s+(+r.cantidad||0),0);
-  $('stat').textContent=!ready&&!all.length?'Cargando la lista…':all.length+(all.length===1?' entrada, ':' entradas, ')+fmt(units)+(units===1?' unidad':' unidades')+(dbMsg?'. '+dbMsg:n?'. '+n+' sin sincronizar':'');
-  if(list)$('ls').textContent=reviewed().toLocaleString('es-ES')+' revisados. Cargado el '+es(dia(list.at));
+  $('stat').textContent=!ready&&!all.length?'Cargando la lista…':all.length+(all.length===1?' entrada, ':' entradas, ')+fmt(units)+(units===1?' unidad':' unidades')+(dbMsg?'. '+dbMsg:n?'. '+n+' sin '+(team?'enviar':'sincronizar'):'');
+  if(list)$('ls').textContent=reviewed().toLocaleString('es-ES')+' revisados. '+(team?'Inventario del ':'Cargado el ')+es(dia(list.at));
+  drawTeam();
   $('exp').disabled=!all.length&&!(list&&reviewed());$('q').hidden=all.length<6&&!q;$('empty').hidden=!ready||!!all.length;
   const show=q?all.filter(r=>key([r.referencia,r.referencia2,r.descripcion,r.ubicacion].join('')).includes(q)):all;
   let day=null,h='';
-  for(const r of show){
+  for(const r of show.slice(0,200)){
     if(r.fecha!==day){day=r.fecha;h+=`<h2><span>${r.fecha===hoy()?'Hoy, ':''}${es(r.fecha)}</span></h2>`}
-    h+=`<button class="row" data-id="${esc(r.id)}"><b>${esc(r.referencia||'Sin referencia')}</b><strong>${esc(fmt(r.cantidad))}</strong><span>${esc(r.descripcion||(jobs.has(r.id)?'Leyendo descripción…':'Sin descripción'))}${r.ubicacion?'<br><em>'+esc(r.ubicacion)+'</em>':''}${list?'<br>'+(i=>i<0?'No está en el listado':'Stock en el listado: '+esc(fmt(list.rows[i][list.c.stock])))(artOf(r)):''}</span></button>`}
+    h+=`<button class="row" data-id="${esc(r.id)}"><b>${esc(r.referencia||'Sin referencia')}</b><strong>${esc(fmt(r.cantidad))}</strong><span>${esc(r.descripcion||(jobs.has(r.id)?'Leyendo descripción…':'Sin descripción'))}${r.ubicacion?'<br><em>'+esc(r.ubicacion)+'</em>':''}${team&&r.operario?(r.ubicacion?', ':'<br>')+esc(r.operario):''}${list?'<br>'+(i=>i<0?'No está en el listado':'Stock en el listado: '+esc(fmt(list.rows[i][list.c.stock])))(artOf(r)):''}</span></button>`}
+  if(show.length>200)h+='<p class="note" style="padding:16px 0">Se ven las 200 últimas entradas. Busca para encontrar las demás.</p>';
   if(q&&!show.length)h='<p class="note" style="padding:20px 0">No hay ninguna entrada con ese texto.</p>';
   $('list').innerHTML=h}
 
@@ -259,6 +292,7 @@ function setArt(i,quiet){
   $('art').textContent='En el listado, con stock '+fmt(list.rows[i][list.c.stock])+'. Pon la cantidad real.';
   if(!cur.edit||!$('desc').value)$('desc').value=A(i,'desc');
   $('ref2').value=A(i,'cod');if(!$('ref').value)$('ref').value=A(i,'cod');
+  if(team&&!quiet)sync();
   if(!cur.edit&&!quiet){const d=review(i,counts().get(i));if(d)showDone(A(i,'cod'),A(i,'desc'),d.rev,[...d.locs.values()])}}
 function showDone(cod,des,rev,locs){
   $('dcod').textContent=cod;$('ddes').textContent=des;
@@ -268,8 +302,14 @@ function doneOutside(ref){
   if(!list||!cur||cur.edit||!key(ref))return false;const l=outside().filter(r=>key(r.referencia)===key(ref));if(!l.length)return false;
   if(!$('desc').value)$('desc').value=l[0].descripcion;if(!$('ref').value)$('ref').value=ref;
   showDone(l[0].referencia,l[0].descripcion,l.reduce((a,b)=>cuando(b.rev)>=cuando(a.rev)?b:a).rev,l);return true}
+// Otro operario ha contado este artículo mientras estaba abierto aquí
+function recheck(){
+  if(!cur||cur.edit||cur.again||!list||cur.art<0||$('form').classList.contains('done'))return;
+  const d=review(cur.art,counts().get(cur.art));if(!d)return;
+  if(!$('qty').value&&!$('ubic').value)return showDone(A(cur.art,'cod'),A(cur.art,'desc'),d.rev,[...d.locs.values()]);
+  cur.again=true;note('Otro compañero lo acaba de contar. '+already(''),1)}
 $('dclose').onclick=()=>shut();
-$('dagain').onclick=()=>{$('form').classList.remove('done');note(already($('ref').value));$('qty').focus()};
+$('dagain').onclick=()=>{cur.again=true;$('form').classList.remove('done');note(already($('ref').value));$('qty').focus()};
 function hits(){
   const w=$('fq').value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().split(/\s+/).filter(Boolean),o=[];
   if(list&&w.join('').length>1)for(let i=0;i<list.rows.length&&o.length<6;i++){
@@ -298,7 +338,7 @@ $('form').onsubmit=e=>{e.preventDefault();if(!cur||$('form').classList.contains(
   if(!ref&&!$('desc').value.trim()){note(leyendo?'Espera un momento: se está leyendo la etiqueta.':'Falta la referencia o la descripción.',1);return}
   if(!$('fecha').value){note('Falta la fecha de introducción.',1);return}
   const id=cur.id,old=get(id);
-  const v={referencia:ref,referencia2:$('ref2').value.trim(),descripcion:$('desc').value.trim().replace(/\s+/g,' '),cantidad:num(q),codigo:cur.art>=0?A(cur.art,'cod'):'',ubicacion:$('ubic').value.trim(),fecha:$('fecha').value,creado:old?.creado||Date.now(),visto:Date.now()};
+  const v={referencia:ref,referencia2:$('ref2').value.trim(),descripcion:$('desc').value.trim().replace(/\s+/g,' '),cantidad:num(q),codigo:cur.art>=0?A(cur.art,'cod'):'',ubicacion:$('ubic').value.trim(),fecha:$('fecha').value,creado:old?.creado||ahora(),visto:ahora()};
   shut();const no=list&&artOf(v)<0;put(id,v);toast('Guardado: '+(ref||v.descripcion)+', '+q+' uds'+(no?'. No está en el listado.':''))};
 $('del').onclick=()=>{const id=cur.id,v=get(id);shut();put(id,null);toast('Entrada borrada',()=>put(id,v))};
 $('list').onclick=e=>{const b=e.target.closest('.row');if(b){const v=get(b.dataset.id);if(v)open(b.dataset.id,v,true)}};
@@ -369,6 +409,7 @@ async function photo(f){
   if(!mine())return void URL.revokeObjectURL(img.src);
   const k=code&&known(code.text),warn=(code?already(code.text):'')||(code?.several?'Hay varios códigos en la foto. He usado el más centrado: comprueba la referencia.':'');
   if(code&&!touched.ref)$('ref').value=code.text;
+  if(code&&teamUrl(code.text)){shut();URL.revokeObjectURL(img.src);return invited(teamUrl(code.text))}
   const enc=code?lookup(code.text):-1;
   if(enc>=0){setArt(enc);note([already(code.text),code.several?'Hay varios códigos en la foto. He usado el más centrado: comprueba la referencia.':''].filter(Boolean).join(' '));URL.revokeObjectURL(img.src);return}
   if(code&&doneOutside(code.text)){note('');URL.revokeObjectURL(img.src);return}
@@ -400,6 +441,111 @@ async function photo(f){
 for(const i of['cam','cam2'])$(i).onchange=e=>{const f=e.target.files[0];e.target.value='';photo(f)};
 $('cam3').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f){shut();photo(f)}};
 
+// ---- Equipo: los móviles comparten recuentos a través de una hoja de Google del responsable ----
+const GS=/^https:\/\/script\.google\.com\/(a\/)?(macros\/)([\w.-]+\/)?s\/[\w-]{20,}\/exec$/;
+function teamUrl(t){const m=/#equipo=([^\s&]+)/.exec(String(t||''));let u=String(t||'').trim();try{if(m)u=decodeURIComponent(m[1])}catch{return''}return GS.test(u)?u:''}
+const why=x=>({ocupado:'El equipo está muy ocupado. Prueba otra vez en unos segundos.',existe:'Otro móvil acaba de empezar un inventario nuevo.'}[x?.message]||'No hay respuesta del equipo. Comprueba la conexión. Si lo acabas de crear, revisa que el acceso sea Cualquier usuario y que la dirección termine en /exec.');
+async function call(url,body){
+  const c=new AbortController,t=setTimeout(()=>c.abort(),60000);
+  try{const t0=Date.now(),r=await fetch(url,{method:'POST',body:JSON.stringify(body),headers:{'Content-Type':'text/plain;charset=utf-8'},credentials:'omit',redirect:'follow',signal:c.signal}),d=JSON.parse(await r.text());
+    if(d.error)throw Error(d.error);d.off=Math.round(d.hora-(t0+Date.now())/2);return d}
+  finally{clearTimeout(t)}}
+const ask=(t,m,y)=>new Promise(ok=>{$('ct').textContent=t;$('cm').textContent=m;$('cy').textContent=y;const d=$('cdlg');d.returnValue='';d.onclose=()=>ok(d.returnValue==='si');d.showModal()});
+const saveTeam=()=>store('ae.team',team);
+let busy=false,again=false,poll=0,synced=0;
+// Envía lo pendiente y trae lo que han contado los demás
+async function sync(){
+  if(!team)return;if(busy){again=true;return}
+  busy=true;clearTimeout(poll);const t=team;
+  try{
+    do{again=false;
+      const sent=Object.entries(pend).slice(0,100);
+      const d=await call(t.url,{a:'sync',inv:t.inv,desde:t.seq,up:sent.map(([id,v])=>v?{...v,id,revisado:sello(v)}:{...(server.get(id)||{}),id,borrado:1,operario:t.nombre,visto:ahora()})});
+      if(team!==t)return;
+      t.off=d.off;
+      if(d.inv!==t.inv||!list){await fetchList(t);if(team!==t)return;again=true;continue}
+      for(const[id,v]of sent)if(pend[id]===v){v?server.set(id,v):server.delete(id);delete pend[id]}
+      for(const{id,borrado,revisado,...r}of d.filas||[])borrado?server.delete(id):server.set(id,r);
+      t.seq=d.seq;saveTeam();
+      if(sent.length)store('ae.t.pend',pend);
+      if(sent.length||d.filas?.length){if(!store('ae.t.rows',Object.fromEntries(server))){t.seq=0;saveTeam();t.seq=d.seq}}
+      if(Object.keys(pend).length)again=true;
+      synced=Date.now();dbMsg='';render();recheck();
+    }while(again)
+  }catch(x){if(team===t){dbMsg='Sin conexión con el equipo';render()}}
+  finally{busy=false;if(team)poll=setTimeout(()=>document.hidden||sync(),15000)}}
+document.addEventListener('visibilitychange',()=>document.hidden||sync());
+// Trae el listado del inventario en marcha. Lo que quedaba sin enviar del anterior se guarda en este móvil.
+async function fetchList(t){
+  const d=await call(t.url,{a:'listado'});if(team!==t)return;
+  if(t.inv&&t.inv!==d.inv){
+    const left=Object.entries(pend).filter(([,v])=>v);if(left.length){store('ae.rows',{...load('ae.rows',{}),...Object.fromEntries(left)});toast('Hay un inventario nuevo. '+left.length+' recuentos sin enviar del anterior se han guardado fuera del equipo, en este móvil.')}
+    else toast('El equipo ha empezado un inventario nuevo.');
+    pend={};server=new Map;store('ae.t.pend',pend);store('ae.t.rows',{})}
+  const l={equipo:true,inv:d.inv,at:d.inv,name:d.nombre||'Listado de artículos',sheet:'Listado de artículos',head:['Código','Descripción','Referencia','Stock'],c:{cod:0,desc:1,ref:2,stock:3},cols:[24,50,22,12],extra:[],
+    rows:d.listado.map(r=>r.slice(0,4)),own:d.listado.map(r=>r.length>4?{ant:r[4],ubic:r[5],fecha:r[6],rev:r[7]}:null)};
+  t.inv=d.inv;t.seq=0;saveTeam();useList(l);idb(s=>s.put(l,'listado-equipo')).catch(()=>{})}
+// Publica un listado en el equipo. Solo viajan código, descripción, referencia, stock y lo ya revisado: nunca los precios.
+async function newInventory(l,sustituye,mine){
+  const t=team,n=v=>v==null?'':v;
+  const filas=l.rows.map((r,i)=>{const o=l.own?.[i],b=[String(r[l.c.cod]),String(n(r[l.c.desc])),l.c.ref>=0?String(n(r[l.c.ref])):'',+r[l.c.stock]||0];return o?[...b,n(o.ant),o.ubic,o.fecha,o.rev]:b});
+  const d=await call(t.url,{a:'nuevo',sustituye,nombre:l.name,filas});if(team!==t)return;
+  const extra=(l.extra||[]).map(r=>{const{rev,...x}=r,at=cuando(rev)||ahora();return[crypto.randomUUID(),{...x,codigo:'',creado:at,visto:at,operario:/\d\d:\d\d (.+)$/.exec(rev)?.[1]||''}]});
+  t.inv=d.inv;t.seq=0;t.jefe=true;saveTeam();server=new Map;store('ae.t.rows',{});
+  pend=Object.fromEntries([...extra,...mine]);store('ae.t.pend',pend);
+  const nl={...l,at:d.inv,inv:d.inv,extra:[]};useList(nl);await idb(s=>s.put(nl,'listado-equipo')).catch(()=>{});
+  toast('Inventario listo para el equipo');await sync()}
+async function enter(url,nombre,crear){
+  const d=await call(url,{a:'info'});
+  if(!d.inv&&!crear)throw Error('vacio');
+  if(!d.inv&&!list)throw Error('listado');
+  const old=list,mine=crear&&old?rows().filter(r=>vale(r)).map(({id,...r})=>[id,{...r,operario:nombre}]):[];
+  const prev={server,pend,list};
+  team={url,nombre,inv:0,seq:0,jefe:!!crear,off:d.off};
+  server=new Map;pend={};
+  try{
+    if(!d.inv)await newInventory(old,0,mine);
+    else{list=null;saveTeam();store('ae.t.pend',{});store('ae.t.rows',{});await fetchList(team);if(crear)toast('Este equipo ya tenía un inventario en marcha y te has unido a él.');sync()}
+  }catch(x){team=null;store('ae.team',null);({server,pend}=prev);useList(prev.list);throw x}
+  saveTeam();render()}
+function leave(){
+  clearTimeout(poll);team=null;for(const k of['ae.team','ae.t.rows','ae.t.pend'])try{localStorage.removeItem(k)}catch{}
+  server=new Map(Object.entries(load('ae.rows',{})));pend={};dbMsg='';useList(null);idb(s=>{s.delete('listado-equipo');return s.get('listado')}).then(l=>l&&!team&&useList(l)).catch(()=>{})}
+const link=()=>location.origin+location.pathname+'#equipo='+encodeURIComponent(team.url);
+function drawTeam(){
+  const b=$('eq');b.hidden=!solo;if(!solo)return;
+  const ops=new Set(rows().map(r=>r.operario).filter(Boolean));
+  b.children[0].textContent=team?'Equipo: '+team.nombre:'Trabajar en equipo';b.classList.toggle('bad',!!team&&!!dbMsg);
+  b.children[1].textContent=!team?'Varios móviles a la vez':dbMsg?'Sin conexión':(ops.size>1?ops.size+' operarios, ':'')+(synced?'al día':'conectando…')}
+const tsay=(m,bad)=>{$('tnote').hidden=!m;$('tnote').textContent=m||'';$('tnote').classList.toggle('bad',!!bad)};
+function tshow(){
+  $('tout').hidden=!!team;$('tin').hidden=!team;$('tnl').hidden=!!team;$('tt').textContent=team?'Invitar al equipo':'Trabajar en equipo';
+  const c=$('t-crear').checked;$('tjoin').hidden=c;$('tmake').hidden=!c;$('tgo').textContent=c?'Crear equipo':'Unirme';
+  if(team){const q=qrcode(0,'M');q.addData(link());q.make();$('tqr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}
+  else if(c&&!$('tcode').value)fetch('equipo.txt').then(r=>r.ok?r.text():Promise.reject()).then(x=>$('tcode').value=x).catch(()=>tsay('No se ha podido cargar el código. Comprueba la conexión.',1))}
+function topen(){tsay('');if(!$('tname').value)$('tname').value=load('ae.nombre','');tshow();if(!$('tdlg').open)$('tdlg').showModal()}
+function invited(u){
+  if(!solo)return toast('El trabajo en equipo solo funciona en la app instalada desde la web.');
+  if(team){if(team.url===u)return toast('Ya estás en este equipo.');return toast('Ya estás en otro equipo. Sal de él antes de unirte a este.')}
+  $('t-unir').checked=true;topen();$('tlink').value=u;tsay('Invitación leída. Pon tu nombre y pulsa Unirme.')}
+$('eq').onclick=topen;$('tcancel').onclick=$('tclose').onclick=()=>$('tdlg').close();
+$('t-unir').onchange=$('t-crear').onchange=()=>{tsay($('t-crear').checked&&!list?'Carga primero el listado de artículos: será el de todo el equipo.':'');tshow()};
+$('tcopy').onclick=async()=>{try{await navigator.clipboard.writeText($('tcode').value);tsay('Código copiado. Pégalo en Apps Script.')}catch{$('tcode').hidden=false;$('tcode').select();tsay('Copia el código del recuadro.')}};
+$('cam4').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;tsay('Leyendo el QR…');
+  try{const i=await picture(f),c=await codes(i);URL.revokeObjectURL(i.src);const u=teamUrl(c?.text);if(u)invited(u);else tsay('Ese no es el QR de un equipo. Prueba otra vez o pega el enlace.',1)}catch{tsay('No se ha podido leer la foto.',1)}};
+$('tform').onsubmit=async e=>{e.preventDefault();if(team)return;
+  const c=$('t-crear').checked,n=$('tname').value.trim().replace(/\s+/g,' '),u=teamUrl($(c?'turl':'tlink').value);
+  if(!n)return tsay('Pon tu nombre.',1),$('tname').focus();
+  if(!u)return tsay(c?'La dirección tiene que empezar por https://script.google.com y terminar en /exec.':'Escanea el QR o pega el enlace de invitación.',1);
+  store('ae.nombre',n);$('tgo').disabled=true;tsay(c?'Creando el equipo…':'Conectando con el equipo…');
+  try{await enter(u,n,c);if(c){tsay('');tshow()}else{$('tdlg').close();toast('Estás en el equipo. Ya puedes escanear.')}}
+  catch(x){console.error(x);tsay(x.message==='vacio'?'El equipo todavía no tiene ningún inventario. Avisa a quien te ha invitado.':x.message==='listado'?'Carga primero el listado de artículos: será el de todo el equipo.':why(x),1)}
+  $('tgo').disabled=false};
+$('tshare').onclick=async()=>{const url=link();try{if(navigator.share)return await navigator.share({title:'Almacén entradas',text:'Únete al inventario:',url});throw 0}catch(x){if(x?.name==='AbortError')return;try{await navigator.clipboard.writeText(url);tsay('Enlace copiado. Pégalo en WhatsApp.')}catch{tsay(url)}}};
+$('tleave').onclick=async()=>{const n=Object.keys(pend).length;$('tdlg').close();if(await ask('¿Salir del equipo?',n?`Hay ${n} recuentos sin enviar en este móvil y se perderán. Espera a tener conexión antes de salir.`:'Los recuentos del equipo se conservan en la hoja de Google. Este móvil vuelve a su propia lista.','Salir'))leave()};
+function fromHash(){const u=teamUrl(location.hash);if(/^#equipo=/.test(location.hash)){history.replaceState(null,'',location.pathname);u?invited(u):toast('El enlace de invitación no es correcto.')}}
+addEventListener('hashchange',()=>solo&&fromHash());
+
 // ---- Excel ----
 const chosen=()=>{const m=document.querySelector('[name=r]:checked').value,a=$('desde').value,b=$('hasta').value;
   return rows().filter(r=>m==='todo'||(m==='hoy'?r.fecha===hoy():(!a||r.fecha>=a)&&(!b||r.fecha<=b))).reverse()};
@@ -407,7 +553,7 @@ let made=null;
 const whole=()=>list&&$('w-listado').checked;
 function xsum(){made=null;$('xgo').textContent='Crear y enviar';$('que').hidden=!list;$('cuando').hidden=whole();$('rango').hidden=whole()||!$('r-fechas').checked;$('xnote').classList.remove('bad');
   if(whole()){const n=reviewed(),f=outside().length;$('xgo').disabled=!n&&!f;
-    $('xnote').textContent=`${n} ${n===1?'artículo revisado':'artículos revisados'}, con su fecha y hora. El resto conserva su stock.${f?' '+f+(f===1?' entrada no está':' entradas no están')+' en el listado y '+(f===1?'va':'van')+' en una hoja aparte.':''} El archivo lleva todas las columnas del listado, también los precios.`;return}
+    $('xnote').textContent=`${n} ${n===1?'artículo revisado':'artículos revisados'}, con su fecha y hora. El resto conserva su stock.${f?' '+f+(f===1?' entrada no está':' entradas no están')+' en el listado y '+(f===1?'va':'van')+' en una hoja aparte.':''} ${list.equipo?'':'El archivo lleva todas las columnas del listado, también los precios.'}`;return}
   const n=chosen().length;$('xgo').disabled=!n;
   $('xnote').textContent=n?`${n} ${n===1?'entrada':'entradas'}. Al crear el archivo, elige WhatsApp o Mail en el menú de compartir.`:'No hay entradas en esas fechas.';$('xnote').classList.remove('bad')}
 $('exp').onclick=()=>{xsum();$('xdlg').showModal()};$('xcancel').onclick=()=>$('xdlg').close();$('xform').oninput=xsum;
@@ -419,7 +565,7 @@ function sheetOf(list){
     ws[A({r:y,c:3})]={t:'n',v:+r.cantidad,s:{border}};
     ws[A({r:y,c:4})]={t:'s',v:String(r.ubicacion||''),z:'@',s:{border}};
     if(p.length===3)ws[A({r:y,c:5})]={t:'n',v:Date.UTC(p[0],p[1]-1,p[2])/864e5+25569,z:'dd/mm/yyyy',s:{border,numFmt:'dd/mm/yyyy',alignment:{horizontal:'center'}}};
-    ws[A({r:y,c:6})]={t:'s',v:r.rev||sello(visto(r)),s:{border}}});
+    ws[A({r:y,c:6})]={t:'s',v:r.rev||sello(r),s:{border}}});
   ws['!ref']='A1:G'+(list.length+1);ws['!cols']=[{wch:22},{wch:18},{wch:46},{wch:11},{wch:22},{wch:20},{wch:30}];ws['!rows']=[{hpt:22}];ws['!autofilter']={ref:ws['!ref']};
   return ws}
 function listSheet(){
@@ -472,7 +618,8 @@ uses.db.then(db=>{if(!db)return local(solo?'':'Guardado solo en este móvil');
     if(!s.metadata.fromCache){clearTimeout(slow);ready=true;if(dbMsg!=='La base de datos está llena')dbMsg='';store('ae.rows',Object.fromEntries(server))}
     render()},()=>{col=null;local('Guardado solo en este móvil')});
   flush()});
-idb(s=>s.get('listado')).then(l=>l&&!list&&useList(l)).catch(()=>{});
+idb(s=>s.get(team?'listado-equipo':'listado')).catch(()=>null).then(l=>{if(l&&!list&&(!team||l.inv===team.inv))useList(l);else if(team&&!list)useList(null);sync()});
+if(solo)fromHash();drawTeam();
 if(solo){navigator.storage?.persist?.();if(navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{})}
 const start=d=>{if(d?.f){open(d.id,{},d.edit);F.forEach((i,n)=>$(i).value=d.f[n]);if(list)setArt(lookup($('ref').value),true);touched=d.t||{}}render()};
 const hot=window.claude?.hot;hot?.snapshot?.(()=>cur?{id:cur.id,edit:cur.edit,f:F.map(i=>$(i).value),t:touched}:{});
